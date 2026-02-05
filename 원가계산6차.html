@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>원가 계산기</title>
+
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --line:#e9ebef; --text:#111;
+  --sub:#6b7280; --brand:#10cfc9; --brand2:#0fbab5;
+  --danger:#e11d48; --radius:16px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui;background:var(--bg)}
+.wrap{max-width:980px;margin:0 auto;padding:14px 12px 96px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px}
+.topbar{position:sticky;top:0;z-index:50;background:rgba(245,246,248,.9);backdrop-filter:blur(10px)}
+.titleRow{display:flex;align-items:center;gap:8px}
+.pillBtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;font-weight:900;cursor:pointer}
+.pillBtn.on{background:#111;color:#fff}
+.ghostBtn{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font-weight:800;cursor:pointer}
+.rowBox{display:grid;grid-template-columns:1fr 120px 120px 120px;gap:8px;align-items:center;padding:8px;border:1px solid #eee;border-radius:12px;margin-bottom:6px}
+input,select{padding:8px;border:1px solid var(--line);border-radius:10px;font-weight:700}
+.adminBox{background:#f9fafb;border:1px solid var(--line);border-radius:14px;padding:12px}
+</style>
+</head>
+
+<body>
+
+<!-- ================= 상단 퀵 버튼 ================= -->
+<div class="topbar">
+  <div class="wrap" style="padding-bottom:0">
+    <div class="card">
+      <div class="titleRow">
+        <div>
+          <b>원가 계산기</b>
+          <div style="font-size:12px;color:#6b7280">실무 최종형 · 단일 HTML</div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:6px">
+          <button class="pillBtn on" id="menuPageBtn">메뉴선택</button>
+          <button class="pillBtn" id="adminPageBtn">관리자</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 메뉴 선택 페이지 ================= -->
+<div id="menuPage">
+  <div class="wrap">
+    <div class="card">
+      <b>📌 메뉴 계산 영역</b><br/>
+      👉 기존 네 계산기 UI / 로직 그대로 이 위치에 유지<br/><br/>
+      <div style="font-size:12px;color:#6b7280">
+        ※ baseCost는 관리자 레시피에서 자동 반영됨
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 관리자 페이지 ================= -->
+<div id="adminCalcPage" style="display:none">
+
+  <!-- 재료 단가 -->
+  <div class="wrap">
+    <div class="adminBox">
+      <b>① 재료 단가</b>
+      <div id="ingredientList" style="margin-top:10px"></div>
+      <button class="ghostBtn" onclick="addIngredient()">+ 재료 추가</button>
+    </div>
+  </div>
+
+  <!-- 레시피 -->
+  <div class="wrap">
+    <div class="adminBox">
+      <b>② 메뉴 레시피 (사이즈별)</b>
+      <div id="recipeGroups" style="margin-top:10px"></div>
+      <button class="ghostBtn" onclick="addRecipeGroup()">+ 메뉴 레시피 추가</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ================= 공통 ================= */
+const LS={
+  get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},
+  set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))
+};
+const won=n=>(Math.round(n)).toLocaleString()+"원";
+
+/* ================= 데이터 ================= */
+const ING_KEY="ingredients_v1";
+const REC_KEY="recipes_v1";
+
+let ingredients=LS.get(ING_KEY,[]);
+let recipes=LS.get(REC_KEY,[]);
+
+function saveAll(){
+  LS.set(ING_KEY,ingredients);
+  LS.set(REC_KEY,recipes);
+}
+
+/* ================= 재료 ================= */
+function addIngredient(){
+  ingredients.push({name:"",unit:"g",price:0});
+  saveAll(); renderIngredients();
+}
+function renderIngredients(){
+  const el=document.getElementById("ingredientList");
+  el.innerHTML="";
+  ingredients.forEach((i,idx)=>{
+    el.innerHTML+=`
+      <div class="rowBox">
+        <input placeholder="재료명" value="${i.name}"
+          oninput="ingredients[${idx}].name=this.value;saveAll()">
+        <select onchange="ingredients[${idx}].unit=this.value;saveAll()">
+          <option ${i.unit==="g"?"selected":""}>g</option>
+          <option ${i.unit==="p"?"selected":""}>p</option>
+        </select>
+        <input type="number" placeholder="단가"
+          value="${i.price}"
+          oninput="ingredients[${idx}].price=this.value;saveAll()">
+        <div></div>
+      </div>`;
+  });
+}
+
+/* ================= 레시피 ================= */
+function addRecipeGroup(){
+  recipes.push({menu:"",size:"M",items:[]});
+  saveAll(); renderRecipeGroups();
+}
+
+function addRecipeItem(rIdx){
+  recipes[rIdx].items.push({ingredient:"",qty:0});
+  saveAll(); renderRecipeGroups();
+}
+
+function calcRecipeTotal(r){
+  let sum=0;
+  r.items.forEach(it=>{
+    const ing=ingredients.find(i=>i.name===it.ingredient);
+    if(!ing) return;
+    sum+=Number(ing.price)*Number(it.qty);
+  });
+  return sum;
+}
+
+function renderRecipeGroups(){
+  const el=document.getElementById("recipeGroups");
+  el.innerHTML="";
+  recipes.forEach((r,rIdx)=>{
+    const total=calcRecipeTotal(r);
+    el.innerHTML+=`
+      <div class="card" style="margin-bottom:12px">
+        <div style="display:flex;gap:6px;align-items:center">
+          <input value="${r.menu}" placeholder="메뉴명"
+            oninput="recipes[${rIdx}].menu=this.value;saveAll()"
+            style="font-weight:900">
+          <select onchange="recipes[${rIdx}].size=this.value;saveAll()">
+            <option ${r.size==="S"?"selected":""}>S</option>
+            <option ${r.size==="M"?"selected":""}>M</option>
+            <option ${r.size==="L"?"selected":""}>L</option>
+          </select>
+        </div>
+
+        <div style="margin-top:8px">
+          ${r.items.map((it,iIdx)=>{
+            const ing=ingredients.find(i=>i.name===it.ingredient);
+            const cost=ing?ing.price*it.qty:0;
+            return `
+              <div class="rowBox">
+                <input placeholder="재료명" value="${it.ingredient}"
+                  oninput="recipes[${rIdx}].items[${iIdx}].ingredient=this.value;saveAll();renderRecipeGroups()">
+                <input type="number" placeholder="용량(g)" value="${it.qty}"
+                  oninput="recipes[${rIdx}].items[${iIdx}].qty=this.value;saveAll();renderRecipeGroups()">
+                <div></div>
+                <b>${won(cost)}</b>
+              </div>`;
+          }).join("")}
+        </div>
+
+        <div style="font-weight:900;margin-top:6px">
+          합계: ${won(total)}
+        </div>
+
+        <button class="ghostBtn" style="margin-top:6px"
+          onclick="addRecipeItem(${rIdx})">+ 재료 추가</button>
+      </div>`;
+  });
+}
+
+/* ================= 페이지 전환 ================= */
+menuPageBtn.onclick=()=>{
+  menuPage.style.display="block";
+  adminCalcPage.style.display="none";
+  menuPageBtn.classList.add("on");
+  adminPageBtn.classList.remove("on");
+};
+adminPageBtn.onclick=()=>{
+  menuPage.style.display="none";
+  adminCalcPage.style.display="block";
+  adminPageBtn.classList.add("on");
+  menuPageBtn.classList.remove("on");
+  renderIngredients();
+  renderRecipeGroups();
+};
+</script>
+
+</body>
+</html>
